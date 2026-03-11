@@ -4,6 +4,7 @@
 #include <memory>
 #include "globals.h"
 #include "ssd1306os.h"
+#include "logo.h"
 
 #define START_ASCII 32
 #define END_ASCII 126
@@ -27,6 +28,7 @@ private:
     std::shared_ptr<ssd1306os> lcd;
     int color0, color1, color2;
     string text;
+    void drawLogo();
 };
 
 #endif
