@@ -1,0 +1,2 @@
+/Users/juote/RP2040_FreeRTOS-based_Greenhouse_CO2_Controller_project/cmake-build-helpp/_deps/picotool-build/enc_bootloader_mbedtls/CMakeFiles/edit_cache.dir
+/Users/juote/RP2040_FreeRTOS-based_Greenhouse_CO2_Controller_project/cmake-build-helpp/_deps/picotool-build/enc_bootloader_mbedtls/CMakeFiles/rebuild_cache.dir

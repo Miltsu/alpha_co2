@@ -1,0 +1,5 @@
+/Users/juote/RP2040_FreeRTOS-based_Greenhouse_CO2_Controller_project/cmake-build-lol/pioasm-install/pioasm/pioasm
+/Users/juote/RP2040_FreeRTOS-based_Greenhouse_CO2_Controller_project/cmake-build-lol/pioasm-install/pioasm/pioasmTargets.cmake
+/Users/juote/RP2040_FreeRTOS-based_Greenhouse_CO2_Controller_project/cmake-build-lol/pioasm-install/pioasm/pioasmTargets-release.cmake
+/Users/juote/RP2040_FreeRTOS-based_Greenhouse_CO2_Controller_project/cmake-build-lol/pioasm-install/pioasm/pioasmConfig.cmake
+/Users/juote/RP2040_FreeRTOS-based_Greenhouse_CO2_Controller_project/cmake-build-lol/pioasm-install/pioasm/pioasmConfigVersion.cmake

@@ -1,0 +1,8 @@
+cmake-build-debug
+build
+.DS_Store
+.idea
+cmake-build-helpp/
+cmake-build-lol/
+cmake-build-help/
+

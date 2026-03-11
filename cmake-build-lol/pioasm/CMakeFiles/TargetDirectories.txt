@@ -1,0 +1,7 @@
+/Users/juote/RP2040_FreeRTOS-based_Greenhouse_CO2_Controller_project/cmake-build-lol/pioasm/CMakeFiles/pioasm.dir
+/Users/juote/RP2040_FreeRTOS-based_Greenhouse_CO2_Controller_project/cmake-build-lol/pioasm/CMakeFiles/edit_cache.dir
+/Users/juote/RP2040_FreeRTOS-based_Greenhouse_CO2_Controller_project/cmake-build-lol/pioasm/CMakeFiles/rebuild_cache.dir
+/Users/juote/RP2040_FreeRTOS-based_Greenhouse_CO2_Controller_project/cmake-build-lol/pioasm/CMakeFiles/list_install_components.dir
+/Users/juote/RP2040_FreeRTOS-based_Greenhouse_CO2_Controller_project/cmake-build-lol/pioasm/CMakeFiles/install.dir
+/Users/juote/RP2040_FreeRTOS-based_Greenhouse_CO2_Controller_project/cmake-build-lol/pioasm/CMakeFiles/install/local.dir
+/Users/juote/RP2040_FreeRTOS-based_Greenhouse_CO2_Controller_project/cmake-build-lol/pioasm/CMakeFiles/install/strip.dir

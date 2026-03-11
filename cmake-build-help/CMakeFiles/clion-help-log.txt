@@ -1,0 +1,15 @@
+/Users/juote/Applications/CLion.app/Contents/bin/cmake/mac/aarch64/bin/cmake -DCMAKE_BUILD_TYPE=help -DCMAKE_MAKE_PROGRAM=/Users/juote/Applications/CLion.app/Contents/bin/ninja/mac/aarch64/ninja -G Ninja -S /Users/juote/Desktop/RP2040_FreeRTOS-based_Greenhouse_CO2_Controller_project -B /Users/juote/Desktop/RP2040_FreeRTOS-based_Greenhouse_CO2_Controller_project/cmake-build-help
+CMake Error at CMakeLists.txt:13 (include):
+  include could not find requested file:
+
+    /Users/juote/Desktop/pico/pico-sdk/external/pico_sdk_import.cmake
+
+
+Using PICO_SDK_PATH from environment ('/Users/juote/Desktop/pico/pico-sdk')
+CMake Error at FreeRTOS-KernelV10.6.2/portable/ThirdParty/GCC/RP2040/pico_sdk_import.cmake:56 (message):
+  Directory '/Users/juote/Desktop/pico/pico-sdk' not found
+Call Stack (most recent call first):
+  FreeRTOS-KernelV10.6.2/portable/ThirdParty/GCC/RP2040/CMakeLists.txt:7 (include)
+
+
+-- Configuring incomplete, errors occurred!
