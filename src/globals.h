@@ -54,8 +54,8 @@ extern char PASS_WIFI[64];
 #define TLS_CLIENT_TIMEOUT_SECS 15
 #define API_KEY                 "D5G51QZJ6JWBQ2VZ"
 #define TALKBACK_KEY            "M6CJUIXLXT8V7DFK"
-#define SEND_INTERVAL           60000
 #define TALKBACK_ID             "56539"
+#define SEND_INTERVAL           60000
 #define RECEIVE_INTERVAL        30000
 
 // Screen Options

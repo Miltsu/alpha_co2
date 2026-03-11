@@ -72,7 +72,6 @@ static volatile bool     wifi_connected    = false;
 static bool              cyw43_initialized = false;
 static SemaphoreHandle_t cyw43_ready_sem   = nullptr;
 
-
 static EventGroupHandle_t cloudEventGroup  = nullptr;
 #define CLOUD_SEND_BIT    (1 << 0)
 #define CLOUD_RECEIVE_BIT (1 << 1)
@@ -116,11 +115,11 @@ static void do_cloud_send() {
     char body[256];
     int bn = snprintf(body, sizeof(body),
         "api_key=" API_KEY
-        "&field1=%d"   // CO2 ppm
-        "&field2=%d"   // Relative humidity %
-        "&field3=%d"   // Temperature C
-        "&field4=%d"   // Fan speed 0-100%
-        "&field5=%d",  // CO2 setpoint ppm
+        "&field1=%d"
+        "&field2=%d"
+        "&field3=%d"
+        "&field4=%d"
+        "&field5=%d",
         co2, rh, temp, speed, setpoint);
     if (bn >= (int)sizeof(body)) printf("[Cloud] WARNING: body truncated\n");
 
@@ -147,24 +146,15 @@ static void do_cloud_send() {
 static void do_cloud_receive() {
     const int timeout = (TLS_CLIENT_TIMEOUT_SECS > 10) ? 10 : TLS_CLIENT_TIMEOUT_SECS;
 
-    char body[64];
-    int bn = snprintf(body, sizeof(body), "api_key=" TALKBACK_KEY);
-
-    char REQUEST[512];
-    int n = snprintf(REQUEST, sizeof(REQUEST),
-        "POST /talkbacks/" TALKBACK_ID "/commands/execute HTTP/1.1\r\n"
+    char REQUEST[256];
+    snprintf(REQUEST, sizeof(REQUEST),
+        "POST /talkbacks/" TALKBACK_ID "/commands/execute.json?api_key=" TALKBACK_KEY " HTTP/1.1\r\n"
         "Host: " TLS_CLIENT_SERVER "\r\n"
-        "Content-Type: application/x-www-form-urlencoded\r\n"
-        "Content-Length: %d\r\n"
         "Connection: close\r\n"
-        "\r\n"
-        "%s",
-        bn, body);
-    if (n >= (int)sizeof(REQUEST)) printf("[Cloud] WARNING: talkback request truncated\n");
+        "\r\n");
 
     printf("[Cloud] Polling Talkback...\n");
     run_tls_client_test(NULL, 0, TLS_CLIENT_SERVER, REQUEST, timeout);
-    // tls_common.c parses the response and pushes any new setpoint to setpoint_q
 }
 
 
@@ -187,7 +177,6 @@ void tls_task(void *param) {
     }
 
     while (true) {
-        // Wait up to 500ms for any event
         EventBits_t bits = xEventGroupWaitBits(
             wifiEventGroup, WIFI_CHANGE_BIT_TLS,
             pdTRUE, pdFALSE, pdMS_TO_TICKS(500));
@@ -209,7 +198,6 @@ void tls_task(void *param) {
             cloudEventGroup, CLOUD_SEND_BIT | CLOUD_RECEIVE_BIT,
             pdTRUE, pdFALSE, 0);
 
-        // Send first — always takes priority
         if (cbits & CLOUD_SEND_BIT) {
             if (!wifi_connected) {
                 printf("WiFi is down, reconnecting...\n");
@@ -217,11 +205,10 @@ void tls_task(void *param) {
             }
             if (wifi_connected) {
                 do_cloud_send();
-                vTaskDelay(pdMS_TO_TICKS(3000)); // let lwIP free TLS buffers
+                vTaskDelay(pdMS_TO_TICKS(3000));
             }
         }
 
-        // Talkback poll — only after send is done
         if (cbits & CLOUD_RECEIVE_BIT) {
             if (wifi_connected) {
                 vTaskDelay(pdMS_TO_TICKS(1000));
@@ -310,7 +297,6 @@ void display_task(void *param) {
         if (xQueueReceive(wifiCharPos_q, &char_pos_X, pdMS_TO_TICKS(20)))
             screen.asciiCharSelection(char_pos_X.pos_x, char_pos_X.ch);
 
-        // Only redraw on actual CO2 value change
         if (xEventGroupWaitBits(co2EventGroup,
                 CO2_CHANGE_BIT_LCD, pdTRUE, pdFALSE, pdMS_TO_TICKS(20))
                 & CO2_CHANGE_BIT_LCD) {
@@ -330,8 +316,6 @@ void hw_ISR_CB(uint gpio, uint32_t events) {
     } else if (gpio == back_btn) {
         rot_btn_data.action_type = BACK_PRESS;
     } else if (gpio == rotA) {
-        // rotB LOW when rotA falls  → CW
-        // rotB HIGH when rotA falls → CCW
         rot_btn_data.action_type = gpio_get(rotB) ? ROT_CCW : ROT_CW;
     } else {
         return;
@@ -440,7 +424,7 @@ static void print_help() {
     printf("  sp <ppm>          Set CO2 setpoint (%d-%d, step %d)\n",
            MIN_SETPOINT, MAX_SETPOINT, SP_STEP);
     printf("  info              Show current sensor readings\n");
-    printf("  fan <%%>           Manual fan speed (0, 50, or 100)\n");
+    printf("  fan <%%>           Manual fan speed (0, 25, 50, 75, 100)\n");
     printf("  valve <0|1>       Manual valve control\n");
     printf("  wifi              Show current WiFi credentials\n");
     printf("  wifi <ssid> <pw>  Set WiFi credentials and reconnect\n");
@@ -479,7 +463,6 @@ void terminal_task(void *param) {
             continue;
         }
 
-
         if (c == '\r' || c == '\n') {
             buf[pos] = '\0'; pos = 0;
             printf("\n");
@@ -507,8 +490,10 @@ void terminal_task(void *param) {
             else if (strncmp(buf, "fan ", 4) == 0) {
                 int pct = atoi(buf + 4);
                 int reg, pct_out;
-                if      (pct == 0)  { reg = 0;    pct_out = 0;   }
+                if      (pct <= 0)  { reg = 0;    pct_out = 0;   }
+                else if (pct <= 25) { reg = 250;  pct_out = 25;  }
                 else if (pct <= 50) { reg = 500;  pct_out = 50;  }
+                else if (pct <= 75) { reg = 750;  pct_out = 75;  }
                 else                { reg = 1000; pct_out = 100; }
                 taskENTER_CRITICAL();
                 manual_fan_value      = reg;
@@ -562,7 +547,6 @@ void terminal_task(void *param) {
 
             printf("> ");
         } else {
-
             if (pos < sizeof(buf) - 1) {
                 buf[pos++] = (char)c;
                 putchar(c);
@@ -574,23 +558,18 @@ void terminal_task(void *param) {
 // ---------------------------------------------------------------
 // modbus_task
 
-#define MAX_INJECT_MS 10000  // hard cap on valve-open time
-
 void modbus_task(void *param) {
     auto uart{std::make_shared<PicoOsUart>(
         UART_NR, UART_TX_PIN, UART_RX_PIN, BAUD_RATE, STOP_BITS)};
     auto rtu{std::make_shared<ModbusClient>(uart)};
 
-    ModbusRegister mb_co2       (rtu, 240, 256);
-    ModbusRegister mb_rh        (rtu, 241, 256);
-    ModbusRegister mb_temp      (rtu, 241, 257);
-    ModbusRegister mb_fanSpeed  (rtu,   1,   0);
-    ModbusRegister mb_fanCounter(rtu,   1,   1);
+    ModbusRegister mb_co2      (rtu, 240, 256);
+    ModbusRegister mb_rh       (rtu, 241, 256);
+    ModbusRegister mb_temp     (rtu, 241, 257);
+    ModbusRegister mb_fanSpeed (rtu,   1,   0);
 
-    bool    fan_running    = false;
-    uint8_t fan_zero_count = 0;
-
-    int        inject_state = 0;
+    bool fan_running  = false;
+    int  inject_state = 0;
     TickType_t inject_timer = 0;
 
     int last_co2_reported = -1;
@@ -599,7 +578,7 @@ void modbus_task(void *param) {
 
     while (true) {
 
-
+        // Remote setpoint from talkback
         {
             int remote_sp = 0;
             if (xQueueReceive(setpoint_q, &remote_sp, 0) == pdTRUE) {
@@ -616,7 +595,7 @@ void modbus_task(void *param) {
             }
         }
 
-
+        // Manual override from terminal
         taskENTER_CRITICAL();
         bool       cur_override = manual_override;
         TickType_t cur_timer    = manual_override_timer;
@@ -643,25 +622,16 @@ void modbus_task(void *param) {
             }
         }
 
-        // ---- Read sensors ---------------------------------------
+        // Read sensors
         uint16_t co2_raw  = mb_co2.read();
         uint16_t rh_raw   = mb_rh.read();
         uint16_t temp_raw = mb_temp.read();
-        uint16_t pulses   = mb_fanCounter.read();
 
         if (co2_raw  > 0) co2  = (int)co2_raw;
         if (rh_raw   > 0) rh   = (int)rh_raw / 10;
         if (temp_raw > 0) temp = (int)(int16_t)temp_raw / 10;
 
-
-        if (pulses > 0) {
-            fan_running = true; fan_zero_count = 0;
-        } else {
-            if (++fan_zero_count >= 2) { fan_running = false; fan_zero_count = 2; }
-        }
-
         pressure = read_pressure_sdp610();
-
 
         if (co2 != last_co2_reported) {
             last_co2_reported = co2;
@@ -673,7 +643,7 @@ void modbus_task(void *param) {
         taskENTER_CRITICAL(); cur_override = manual_override; taskEXIT_CRITICAL();
         if (cur_override) { vTaskDelay(pdMS_TO_TICKS(1000)); continue; }
 
-        // injection state
+        // Injection state machine
         if (inject_state == 1) {
             if ((xTaskGetTickCount() - inject_timer) >= pdMS_TO_TICKS(2000)) {
                 gpio_put(valve, 0);
@@ -687,46 +657,46 @@ void modbus_task(void *param) {
         if (inject_state == 2) {
             if (co2 >= (int)setpoint) {
                 inject_state = 0;
-                printf("[MB] setpoint reached during stabilise wait\n");
+                printf("[MB] setpoint reached\n");
             } else if ((xTaskGetTickCount() - inject_timer) >= pdMS_TO_TICKS(15000)) {
                 inject_state = 0;
             }
             vTaskDelay(pdMS_TO_TICKS(1000)); continue;
         }
 
-        // ---- Safety --------------------------------------------
+        // Safety
         if (co2 > CO2_LIMIT) {
             if (!fan_running || speed != 100) {
                 mb_fanSpeed.write(1000);
-                speed = 100; fan_running = true; fan_zero_count = 0;
+                speed = 100; fan_running = true;
                 gpio_put(valve, 0); inject_state = 0;
             }
             vTaskDelay(pdMS_TO_TICKS(1000)); continue;
         }
 
-        // ventilate
+        // Ventilate
         if (co2 > (int)(setpoint + OFFSET)) {
             if (!fan_running) {
                 mb_fanSpeed.write(500);
-                speed = 50; fan_running = true; fan_zero_count = 0;
+                speed = 50; fan_running = true;
                 gpio_put(valve, 0); inject_state = 0;
             }
             vTaskDelay(pdMS_TO_TICKS(1000)); continue;
         }
 
-        // the target
+        // Target reached
         if (co2 <= (int)setpoint && fan_running) {
             mb_fanSpeed.write(0);
-            speed = 0; fan_running = false; fan_zero_count = 0;
+            speed = 0; fan_running = false;
             vTaskDelay(pdMS_TO_TICKS(1000)); continue;
         }
 
-        // hysteresis
+        // Hysteresis
         if (co2 > (int)setpoint && co2 <= (int)(setpoint + OFFSET)) {
             vTaskDelay(pdMS_TO_TICKS(1000)); continue;
         }
 
-        // injection
+        // Inject
         if (!fan_running && inject_state == 0 && co2 < (int)(setpoint - OFFSET)) {
             printf("[MB] injecting: co2=%d target=%d\n", co2, (int)setpoint);
             gpio_put(valve, 1);
@@ -755,7 +725,6 @@ int main() {
     cloudEventGroup = xEventGroupCreate();
     cyw43_ready_sem = xSemaphoreCreateBinary();
 
-
     xTaskCreate(eeprom_task,   "EEPROM",   1024, nullptr, tskIDLE_PRIORITY + 1, nullptr);
     xTaskCreate(display_task,  "OLED",     1536, nullptr, tskIDLE_PRIORITY + 3, nullptr);
     xTaskCreate(terminal_task, "Terminal", 1024, nullptr, tskIDLE_PRIORITY + 2, nullptr);
@@ -766,3 +735,4 @@ int main() {
     vTaskStartScheduler();
     while (true);
 }
+
