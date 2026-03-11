@@ -8,7 +8,7 @@
 #define START_ASCII 32
 #define END_ASCII 126
 #define CHAR_WIDTH 8
-#define SCREEN_OFFSET 35    //active screen area starting from x = 35
+#define SCREEN_OFFSET 35
 #define MAX_POS_X 120
 
 using namespace std;

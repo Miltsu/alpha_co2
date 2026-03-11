@@ -21,9 +21,7 @@ uint32_t read_runtime_ctr(void) {
 #define BUFSIZE 2048
 #endif
 
- /* Add a command to Talkback queue with curl (a command line utility)
-  * curl -v -d "command_string=my%20fancy%20command&api_key=371DAWENQKI6J8DD" http://api.thingspeak.com/talkbacks/52920/commands
-  * */
+
 void test_task(void *param) {
     (void) param;
 #if 0
@@ -38,7 +36,7 @@ void test_task(void *param) {
                       "api_key=371DAWENQKI6J8DD";
 #endif
 #if 1
-     // Execute (= get and remove) next command from talkback queue - tested to work
+     // Execute = get and remove
     const char *req = "POST /talkbacks/52920/commands/execute.json HTTP/1.1\r\n"
                       "Host: api.thingspeak.com\r\n"
                       "Content-Length: 24\r\n"
@@ -47,7 +45,7 @@ void test_task(void *param) {
                       "api_key=371DAWENQKI6J8DD";
 #endif
 #if 0
-    // Update fields using a POST request and execute (= get and remove) next command from talkback queue - tested to work
+    // Update fields using POST
     const char *req = "POST /update.json HTTP/1.1\r\n"
                       "Host: api.thingspeak.com\r\n"
                       "User-Agent: PicoW\r\n"
@@ -58,7 +56,7 @@ void test_task(void *param) {
                       "field1=370&api_key=1WWH2NWXSM53URR5&talkback_key=371DAWENQKI6J8DD";
 #endif
 #if 0
-    // Update fields using a GET request - tested to work
+    // Update fields using GET
     const char *req = "GET /update?api_key=1WWH2NWXSM53URR5&field1=440&field2=44.7 HTTP/1.1\r\n"
                       "Host: api.thingspeak.com\r\n"
                       "User-Agent: PicoW\r\n"
@@ -68,13 +66,12 @@ void test_task(void *param) {
                       "\r\n";
 #endif
 #if 0
-    // Update fields using a minimal GET request - tested to work
+    // Update fields using minimal GET
     const char *req = "GET /update?api_key=1WWH2NWXSM53URR5&field1=410&field2=45.7 HTTP/1.1\r\n"
                       "Host: api.thingspeak.com\r\n"
                       "\r\n";
 #endif
 #if 0
-    // List all talkback commands - tested to work
     const char *req = "GET /talkbacks/52920/commands.json?api_key=371DAWENQKI6J8DD HTTP/1.1\r\n"
                       "Host: api.thingspeak.com\r\n"
                       "\r\n";
@@ -82,9 +79,7 @@ void test_task(void *param) {
     printf("\nconnecting...\n");
 
     unsigned char *buffer = new unsigned char[BUFSIZE];
-    // todo: Add failed connection handling
-    //IPStack ipstack("SmartIotMQTT", "SmartIot"); // example
-    IPStack ipstack(WIFI_SSID, WIFI_PASSWORD); // Set env in CLion CMAKE setting
+    IPStack ipstack(WIFI_SSID, WIFI_PASSWORD);
 
     const uint led_pin = 22;
     // Initialize LED pin
@@ -97,7 +92,7 @@ void test_task(void *param) {
     gpio_pull_up(button);
 
      while(true) {
-        //std::cout << "button event\n";
+
         gpio_put(led_pin, 1);
         vTaskDelay(300);
         gpio_put(led_pin, 0);
