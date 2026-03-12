@@ -24,10 +24,10 @@
 #endif
 
 #define MEM_ALIGNMENT               4
-#define MEM_SIZE                    24000   // was 4000 - need 24KB for TLS TCP window
+#define MEM_SIZE                    24000   //was 4000, got raised bc of crashing
 #define MEMP_NUM_TCP_SEG            32
 #define MEMP_NUM_ARP_QUEUE          10
-#define PBUF_POOL_SIZE              16      // was 24 - reduced to save RAM
+#define PBUF_POOL_SIZE              16      // was 24, reduced to save RAM
 #define LWIP_ARP                    1
 #define LWIP_ETHERNET               1
 #define LWIP_ICMP                   1
@@ -55,7 +55,6 @@
 #define DHCP_DOES_ARP_CHECK         0
 #define LWIP_DHCP_DOES_ACD_CHECK    0
 
-// Debug off in release to save memory and reduce spam
 #define LWIP_DEBUG                  0
 #define LWIP_STATS                  0
 #define LWIP_STATS_DISPLAY          0

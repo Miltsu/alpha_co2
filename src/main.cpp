@@ -695,7 +695,7 @@ void modbus_task(void *param) {
         if (co2 > (int)setpoint && co2 <= (int)(setpoint + OFFSET)) {
             vTaskDelay(pdMS_TO_TICKS(1000)); continue;
         }
-
+//hei
         // Inject
         if (!fan_running && inject_state == 0 && co2 < (int)(setpoint - OFFSET)) {
             printf("[MB] injecting: co2=%d target=%d\n", co2, (int)setpoint);

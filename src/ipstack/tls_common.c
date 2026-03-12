@@ -106,7 +106,6 @@ static err_t tls_client_recv(void *arg, struct altcp_pcb *pcb, struct pbuf *p, e
             status_printed = true;
         }
 
-        // Parse talkback command_string from JSON
         char *cmd_start = strstr(buf, "\"command_string\":\"");
         if (cmd_start) {
             cmd_start += strlen("\"command_string\":\"");

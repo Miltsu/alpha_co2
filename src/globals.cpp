@@ -1,5 +1,5 @@
 //
-// Created by ADMIN on 10/7/2024.
+// Created by Milla Josefiina Juote on 26.2.2026.
 //
 #include "globals.h"
 
@@ -17,7 +17,6 @@ int     rh       = 0;
 int     speed    = 0;
 float   pressure = 0.0f;
 
-// Use MIN_SETPOINT constant so both are always on the 50-grid
 uint16_t setpoint      = MIN_SETPOINT;
 uint16_t setpoint_temp = MIN_SETPOINT;
 
@@ -28,7 +27,6 @@ bool isEditing               = false;
 char SSID_WIFI[64] = {0};
 char PASS_WIFI[64] = {0};
 
-// Restored as global – display_task and gpio_task both reference it
 rotBtnData_str    rot_btn_data    = { BACK_PRESS, SELECTION_SCR };
 wifi_char_pos_str wifi_char_pos_X = { 44, 32 };
 

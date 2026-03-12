@@ -1,5 +1,5 @@
 //
-// Created by ADMIN on 10/6/2024.
+// Created by Milla Josefiina Juote on 26.2.2026.
 //
 
 #ifndef FREERTOS_VENTILATION_PROJECT_GLOBAL_DEFINITION_H
@@ -13,7 +13,7 @@
 
 #define QUEUE_SIZE 10
 
-// Screen Types
+// eri näytöt
 typedef enum {
     WELCOME_SCR,
     SELECTION_SCR,
@@ -22,7 +22,7 @@ typedef enum {
     SET_CO2_SCR
 } screen_t;
 
-// Global Variables Declarations (with 'extern')
+// globaalit
 extern SemaphoreHandle_t  gpio_sem;
 extern QueueHandle_t      setpoint_q;
 extern QueueHandle_t      screenOption_q;
@@ -58,13 +58,13 @@ extern char PASS_WIFI[64];
 #define SEND_INTERVAL           60000
 #define RECEIVE_INTERVAL        30000
 
-// Screen Options
+// näyttö
 extern uint selection_screen_option;
 extern uint wifi_screen_option;
 extern QueueHandle_t wifiCharPos_q;
 extern bool isEditing;
 
-// Pin Definitions
+// pinnit
 #define rotA     10
 #define rotB     11
 #define led1     22
@@ -72,7 +72,7 @@ extern bool isEditing;
 #define ok_btn    9
 #define back_btn  7
 
-// Encoder Actions
+// encoder jutut
 typedef enum {
     ROT_CW,
     ROT_CCW,
@@ -80,7 +80,6 @@ typedef enum {
     BACK_PRESS
 } gpio_t;
 
-// Encoder Data Structure
 typedef struct {
     gpio_t   action_type;
     screen_t screen_type;
@@ -96,7 +95,7 @@ extern rotBtnData_str     rot_btn_data;   // kept as global (working code uses i
 extern QueueHandle_t      gpio_action_q;
 extern QueueHandle_t      gpio_data_q;
 
-// UART Settings
+// uart asetukset
 #if 0
 #define UART_NR     0
 #define UART_TX_PIN 0
@@ -115,16 +114,16 @@ struct led_params { uint pin; uint delay; };
 #define SSID_POS_X 44
 #define PASS_POS_X 44
 
-// CO2 control constants
-#define MIN_SETPOINT 200    // ppm – minimum allowed setpoint
-#define MAX_SETPOINT 1500   // ppm – maximum allowed setpoint
-#define SP_STEP      50     // ppm – encoder step (keeps values on 50-grid)
-#define CO2_LIMIT    2000   // ppm – safety ventilation threshold
-#define OFFSET       100    // ppm – hysteresis band
+// CO2
+#define MIN_SETPOINT 200    // minimum allowed setpoint
+#define MAX_SETPOINT 1500   // maximum allowed setpoint
+#define SP_STEP      50     // encoder step
+#define CO2_LIMIT    2000   // safety ventilation threshold
+#define OFFSET       100    // hysteresis band
 
-// Pressure sensor – Sensirion SDP610-125Pa, I2C1 (SDA=14, SCL=15)
+// Pressure sensor (SDA=14, SCL=15)
 #define PRESSURE_I2C_ADDR   0x40
 #define SDP610_SCALE_FACTOR 240.0f
 #define SDP610_CMD_TRIGGER  0xF1
 
-#endif //FREERTOS_VENTILATION_PROJECT_GLOBAL_DEFINITION_H
+#endif
