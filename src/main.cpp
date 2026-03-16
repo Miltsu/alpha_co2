@@ -48,7 +48,7 @@ static inline uint16_t snap_to_grid(uint16_t v) {
 
 static uint16_t sanitise_setpoint(uint16_t v) {
     if (v < MIN_SETPOINT || v > MAX_SETPOINT) {
-        printf("[SP] %u out of range, clamped to MIN\n", v);
+        printf("sp %u out of range, clamped to MIN\n", v);
         return (uint16_t)MIN_SETPOINT;
     }
     return snap_to_grid(v);
@@ -95,11 +95,11 @@ static void cloudReceiverCB(TimerHandle_t t) {
 }
 
 static bool connect_to_wifi(const char *ssid, const char *password) {
-    printf("[WiFi] connecting to '%s'...\n", ssid);
+    printf("connecting to wifi  '%s'...\n", ssid);
     if (!cyw43_initialized) {
         int err = cyw43_arch_init();
         if (err) {
-            printf("[WiFi] cyw43 init failed (%d)\n", err);
+            printf("chip cyw43 init failed (%d)\n", err);
             xSemaphoreGive(cyw43_ready_sem);
             return false;
         }
@@ -110,10 +110,10 @@ static bool connect_to_wifi(const char *ssid, const char *password) {
     int err = cyw43_arch_wifi_connect_timeout_ms(ssid, password,
                   CYW43_AUTH_WPA2_AES_PSK, 30000);
     if (err) {
-        printf("[WiFi] failed (%d)\n", err);
+        printf("wifi failed (%d)\n", err);
         return false;
     }
-    printf("[WiFi] connected!\n");
+    printf("wifi connected!\n");
     return true;
 }
 
@@ -131,7 +131,7 @@ static void do_cloud_send() {
         "&field4=%d"
         "&field5=%d",
         co2, rh, temp, speed, setpoint);
-    if (bn >= (int)sizeof(body)) printf("[cloud] error data buffer is full. some data was lost\n");
+    if (bn >= (int)sizeof(body)) printf("cloud error data buffer is full. some data was lost\n");
 
     char REQUEST[512];
     int n = snprintf(REQUEST, sizeof(REQUEST),
@@ -143,12 +143,12 @@ static void do_cloud_send() {
         "\r\n"
         "%s",
         bn, body);
-    if (n >= (int)sizeof(REQUEST)) printf("[Cloud] warning: data is too long and was cut off to fit the memory \n");
+    if (n >= (int)sizeof(REQUEST)) printf("cloud warning: data is too long and was cut off to fit the memory \n");
 
-    printf("[Cloud] sending: co2=%d rh=%d tmp=%d fan=%d sp=%d\n",
+    printf("sending to cloud: co2=%d rh=%d tmp=%d fan=%d sp=%d\n",
            co2, rh, temp, speed, setpoint);
     bool ok = run_tls_client_test(NULL, 0, TLS_CLIENT_SERVER, REQUEST, timeout);
-    printf("[Cloud] send %s\n", ok ? "OK" : "FAILED");
+    printf("cloud send %s\n", ok ? "ok" : "failed");
     wifi_connected = ok;
 }
 
@@ -163,7 +163,7 @@ static void do_cloud_receive() {
         "connection: close\r\n"
         "\r\n");
 
-    printf("[Cloud] polling talkback...\n");
+    printf("polling talkback from cloud...\n");
     run_tls_client_test(NULL, 0, TLS_CLIENT_SERVER, REQUEST, timeout);
 }
 
@@ -180,11 +180,11 @@ void tls_task(void *param) {
     wifi_connected = connect_to_wifi(SSID_WIFI, PASS_WIFI);
 
     if (wifi_connected) {
-        cloudSender_T = xTimerCreate("CloudSend",
+        cloudSender_T = xTimerCreate("cloudsend",
             pdMS_TO_TICKS(SEND_INTERVAL), pdTRUE, NULL, cloudSenderCB);
         if (cloudSender_T) xTimerStart(cloudSender_T, 0);
 
-        cloudReceiver_T = xTimerCreate("CloudRecv",
+        cloudReceiver_T = xTimerCreate("cloudrecv",
             pdMS_TO_TICKS(RECEIVE_INTERVAL), pdTRUE, NULL, cloudReceiverCB);
         if (cloudReceiver_T) xTimerStart(cloudReceiver_T, 0);
     }
@@ -214,7 +214,7 @@ void tls_task(void *param) {
         if (cbits & CLOUD_SEND_BIT) {
             xEventGroupClearBits(cloudEventGroup, CLOUD_SEND_BIT);
             if (!wifi_connected) {
-                printf("[WiFi] down, reconnecting...\n");
+                printf("wifi down, reconnecting...\n");
                 wifi_connected = connect_to_wifi(SSID_WIFI, PASS_WIFI);
             }
             if (wifi_connected) {
@@ -244,7 +244,7 @@ void eeprom_task(void *param) {
     readAtBoot(eeprom);
     setpoint      = sanitise_setpoint(setpoint);
     setpoint_temp = setpoint;
-    printf("[EEPROM] boot setpoint=%u\n", setpoint);
+    printf("eeprom boot setpoint=%u\n", setpoint);
     vTaskDelay(pdMS_TO_TICKS(500));
 
     while (true) {
@@ -256,7 +256,7 @@ void eeprom_task(void *param) {
                 reinterpret_cast<const uint8_t *>(SSID_WIFI), strlen(SSID_WIFI) + 1);
             writeEEPROM(eeprom, PASS_ADDR,
                 reinterpret_cast<const uint8_t *>(PASS_WIFI), strlen(PASS_WIFI) + 1);
-            printf("[EEPROM] wifi saved: SSID=%s\n", SSID_WIFI);
+            printf("wifi saved: SSID=%s\n", SSID_WIFI);
             xEventGroupSetBits(wifiEventGroup, WIFI_CHANGE_BIT_TLS);
         }
 
@@ -268,7 +268,7 @@ void eeprom_task(void *param) {
             buf[0] = (uint8_t)(setpoint >> 8);
             buf[1] = (uint8_t)(setpoint & 0xFF);
             writeEEPROM(eeprom, CO2_SETPOINT_ADDR, buf, 2);
-            printf("[EEPROM] saved setpoint=%u\n", setpoint);
+            printf("saved setpoint=%u\n", setpoint);
         }
     }
 }
@@ -417,7 +417,6 @@ void gpio_task(void *param) {
             break;
 
 // rotary encoder
-
         case ROT_CW:        //turn right
         case ROT_CCW:      //turn left
             if ((now - last_encoder_tick) < pdMS_TO_TICKS(ENCODER_DEBOUNCE_MS)) break;
@@ -579,21 +578,21 @@ void terminal_task(void *param) {
                     *space = '\0';
                     char *new_ssid = args, *new_pass = space + 1;
                     if (!strlen(new_ssid) || !strlen(new_pass)) {
-                        printf("  Usage: wifi <ssid> <password>\n");
+                        printf("usage: wifi <ssid> <password>\n");
                     } else {
                         strncpy(SSID_WIFI, new_ssid, sizeof(SSID_WIFI)-1);
                         SSID_WIFI[sizeof(SSID_WIFI)-1] = '\0';
                         strncpy(PASS_WIFI, new_pass, sizeof(PASS_WIFI)-1);
                         PASS_WIFI[sizeof(PASS_WIFI)-1] = '\0';
-                        printf("  credentials updated: SSID='%s'\n", SSID_WIFI);
-                        printf("  saving and reconnecting...\n");
+                        printf("credentials updated: SSID='%s'\n", SSID_WIFI);
+                        printf("saving and reconnecting...\n");
                         xEventGroupSetBits(wifiEventGroup, WIFI_CHANGE_BIT_EEPROM);
                     }
                 }
             }
             else if (strcmp(buf, "wifistat") == 0) {
-                printf("  WiFi: %s\n", wifi_connected ? "CONNECTED" : "DISCONNECTED");
-                printf("  SSID: '%s'\n", SSID_WIFI[0] ? SSID_WIFI : "(not set)");
+                printf("wifi: %s\n", wifi_connected ? "connected" : "disconnected");
+                printf("SSID: '%s'\n", SSID_WIFI[0] ? SSID_WIFI : "(not set)");
             }
             else if (strcmp(buf, "help") == 0) { print_help(); }
             else { printf("  unknown: '%s'. type 'help'.\n", buf); }
@@ -653,13 +652,13 @@ void modbus_task(void *param) {
                 gpio_put(valve, 0);
                 valve_pulse_timer = xTaskGetTickCount();
                 valve_pulse_state = 2;
-                printf("[MB] manual valve closed after 1s\n");
+                printf("manual valve closed after 1s\n");
             }
         }
         else if (valve_pulse_state == 2) {
             if ((xTaskGetTickCount() - valve_pulse_timer) >= pdMS_TO_TICKS(30000)) {
                 valve_pulse_state = 0;
-                printf("[MB] manual valve stabilise done\n");
+                printf("manual valve stabilise done\n");
             }
         }
 
@@ -674,9 +673,9 @@ void modbus_task(void *param) {
                     gpio_put(valve, 1);
                     valve_pulse_timer = xTaskGetTickCount();
                     valve_pulse_state = 1;
-                    printf("[MB] manual valve open for 1s\n");
+                    printf("manual valve open for 1s\n");
                 } else {
-                    printf("[MB] valve busy (inject_state=%d pulse_state=%d), ignored\n",
+                    printf("valve busy (inject_state=%d pulse_state=%d), ignored\n",
                            inject_state, valve_pulse_state);
                 }
             }
@@ -695,7 +694,7 @@ void modbus_task(void *param) {
                     manual_override  = false;
                     manual_fan_value = -1;
                     taskEXIT_CRITICAL();
-                    printf("[MB] manual override expired\n");
+                    printf("manual override expired\n");
                 } else if (cur_fan >= 0) {
                     mb_fanSpeed.write((uint16_t)cur_fan);
                     fan_running = (cur_fan > 0);
@@ -743,7 +742,7 @@ void modbus_task(void *param) {
                 gpio_put(valve, 0); // close valve after 1s
                 inject_timer = xTaskGetTickCount();
                 inject_state = 2;
-                printf("[MB] valve closed, stabilising 30s\n");
+                printf("valve closed, stabilising 30s\n");
             }
             vTaskDelay(pdMS_TO_TICKS(100)); continue;
         }
@@ -751,7 +750,7 @@ void modbus_task(void *param) {
         if (inject_state == 2) {
             if ((xTaskGetTickCount() - inject_timer) >= pdMS_TO_TICKS(30000)) {
                 inject_state = 0;
-                printf("[MB] stabilisation done\n");
+                printf("stabilisation done\n");
             }
             vTaskDelay(pdMS_TO_TICKS(1000)); continue;
         }
@@ -761,7 +760,7 @@ void modbus_task(void *param) {
                 mb_fanSpeed.write(1000);
                 speed = 100; fan_running = true;
                 gpio_put(valve, 0); inject_state = 0;
-                printf("[MB] SAFETY: CO2=%d > %d, fan 100%%\n", co2, CO2_LIMIT);
+                printf("safety: CO2=%d > %d, fan 100%%\n", co2, CO2_LIMIT);
             }
             vTaskDelay(pdMS_TO_TICKS(1000)); continue;
         }
@@ -769,12 +768,12 @@ void modbus_task(void *param) {
         if (co2 <= CO2_LIMIT && fan_running) {
             mb_fanSpeed.write(0);
             speed = 0; fan_running = false;
-            printf("[MB] CO2 safe, fan off\n");
+            printf("CO2 safe, fan off\n");
             vTaskDelay(pdMS_TO_TICKS(1000)); continue;
         }
 
         if (!fan_running && inject_state == 0 && co2 < (int)(setpoint - OFFSET)) {
-            printf("[MB] injecting: co2=%d target=%d\n", co2, (int)setpoint);
+            printf("injecting: co2=%d target=%d\n", co2, (int)setpoint);
             gpio_put(valve, 1);
             inject_timer = xTaskGetTickCount();
             inject_state = 1;

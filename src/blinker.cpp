@@ -29,7 +29,6 @@ void Blinker::run() {
         uint32_t cmd = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(delay));
         switch (cmd) {
             case 0:
-                // timed out --> do nothing
                 break;
             case 0xFFFFFFFF:
                 on = false;
