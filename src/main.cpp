@@ -40,12 +40,11 @@ extern "C" void vApplicationMallocFailedHook(void) {
 }
 
 // ---------------------------------------------------------------
-// Setpoint helpers
+// setpoint
 
 static inline uint16_t snap_to_grid(uint16_t v) {
     return (v / SP_STEP) * SP_STEP;
 }
-
 
 static uint16_t sanitise_setpoint(uint16_t v) {
     if (v < MIN_SETPOINT || v > MAX_SETPOINT) {
@@ -56,24 +55,22 @@ static uint16_t sanitise_setpoint(uint16_t v) {
 }
 
 // ---------------------------------------------------------------
-
+// reads the pressure sensor, i2c, converts to pascals
 
 static float read_pressure_sdp610() {
     uint8_t cmd = SDP610_CMD_TRIGGER;
-    // Send measurement trigger command
     if (i2c_write_timeout_us(i2c1, PRESSURE_I2C_ADDR, &cmd, 1, false, 10000) < 0)
-        return pressure; // return last known value on error
-    vTaskDelay(pdMS_TO_TICKS(45)); // wait for measurement to complete
+        return pressure;
+    vTaskDelay(pdMS_TO_TICKS(45));
     uint8_t buf[3] = {0};
-    // Read 3 bytes: 2 data + 1 CRC
     if (i2c_read_timeout_us(i2c1, PRESSURE_I2C_ADDR, buf, 3, false, 10000) < 0)
         return pressure;
     int16_t raw = (int16_t)((buf[0] << 8) | buf[1]);
-    return (float)raw / SDP610_SCALE_FACTOR; // convert to Pascals
+    return (float)raw / SDP610_SCALE_FACTOR;
 }
 
 // ---------------------------------------------------------------
-// WiFi
+// wi-fi
 
 #define DEFAULT_SSID "MP-IOT"
 #define DEFAULT_PASS "ID2vOcYrWi"
@@ -81,7 +78,7 @@ static float read_pressure_sdp610() {
 static volatile bool      wifi_connected    = false;
 static bool               cyw43_initialized = false;
 static SemaphoreHandle_t  cyw43_ready_sem   = nullptr;
-SemaphoreHandle_t          i2c1_mutex        = nullptr; // shared I2C1 bus guard
+SemaphoreHandle_t          i2c1_mutex        = nullptr;
 
 static EventGroupHandle_t cloudEventGroup   = nullptr;
 #define CLOUD_SEND_BIT    (1 << 0)
@@ -98,25 +95,25 @@ static void cloudReceiverCB(TimerHandle_t t) {
 }
 
 static bool connect_to_wifi(const char *ssid, const char *password) {
-    printf("[WiFi] Connecting to '%s'...\n", ssid);
+    printf("[WiFi] connecting to '%s'...\n", ssid);
     if (!cyw43_initialized) {
         int err = cyw43_arch_init();
         if (err) {
             printf("[WiFi] cyw43 init failed (%d)\n", err);
-            xSemaphoreGive(cyw43_ready_sem); // unblock gpio_task even on failure
+            xSemaphoreGive(cyw43_ready_sem);
             return false;
         }
         cyw43_arch_enable_sta_mode();
         cyw43_initialized = true;
-        xSemaphoreGive(cyw43_ready_sem); // signal gpio_task that cyw43 is ready
+        xSemaphoreGive(cyw43_ready_sem);
     }
     int err = cyw43_arch_wifi_connect_timeout_ms(ssid, password,
                   CYW43_AUTH_WPA2_AES_PSK, 30000);
     if (err) {
-        printf("[WiFi] Failed (%d)\n", err);
+        printf("[WiFi] failed (%d)\n", err);
         return false;
     }
-    printf("[WiFi] Connected!\n");
+    printf("[WiFi] connected!\n");
     return true;
 }
 
@@ -124,7 +121,7 @@ static bool connect_to_wifi(const char *ssid, const char *password) {
 static void do_cloud_send() {
     const int timeout = (TLS_CLIENT_TIMEOUT_SECS > 10) ? 10 : TLS_CLIENT_TIMEOUT_SECS;
 
-    // Fields: 1=CO2, 2=RH, 3=temp, 4=fan speed, 5=setpoint
+    // fieldit: 1=CO2, 2=RH, 3=temp, 4=fan speed, 5=setpoint
     char body[256];
     int bn = snprintf(body, sizeof(body),
         "api_key=" API_KEY
@@ -134,24 +131,24 @@ static void do_cloud_send() {
         "&field4=%d"
         "&field5=%d",
         co2, rh, temp, speed, setpoint);
-    if (bn >= (int)sizeof(body)) printf("[Cloud] WARNING: body truncated\n");
+    if (bn >= (int)sizeof(body)) printf("[cloud] error data buffer is full. some data was lost\n");
 
     char REQUEST[512];
     int n = snprintf(REQUEST, sizeof(REQUEST),
         "POST /update HTTP/1.1\r\n"
-        "Host: " TLS_CLIENT_SERVER "\r\n"
-        "Content-Type: application/x-www-form-urlencoded\r\n"
-        "Content-Length: %d\r\n"
-        "Connection: close\r\n"
+        "host: " TLS_CLIENT_SERVER "\r\n"
+        "content-type: application/x-www-form-urlencoded\r\n"
+        "content-length: %d\r\n"
+        "connection: close\r\n"
         "\r\n"
         "%s",
         bn, body);
-    if (n >= (int)sizeof(REQUEST)) printf("[Cloud] WARNING: request truncated\n");
+    if (n >= (int)sizeof(REQUEST)) printf("[Cloud] warning: data is too long and was cut off to fit the memory \n");
 
-    printf("[Cloud] Sending: co2=%d rh=%d tmp=%d fan=%d sp=%d\n",
+    printf("[Cloud] sending: co2=%d rh=%d tmp=%d fan=%d sp=%d\n",
            co2, rh, temp, speed, setpoint);
     bool ok = run_tls_client_test(NULL, 0, TLS_CLIENT_SERVER, REQUEST, timeout);
-    printf("[Cloud] Send %s\n", ok ? "OK" : "FAILED");
+    printf("[Cloud] send %s\n", ok ? "OK" : "FAILED");
     wifi_connected = ok;
 }
 
@@ -162,16 +159,16 @@ static void do_cloud_receive() {
     char REQUEST[256];
     snprintf(REQUEST, sizeof(REQUEST),
         "POST /talkbacks/" TALKBACK_ID "/commands/execute.json?api_key=" TALKBACK_KEY " HTTP/1.1\r\n"
-        "Host: " TLS_CLIENT_SERVER "\r\n"
-        "Connection: close\r\n"
+        "host: " TLS_CLIENT_SERVER "\r\n"
+        "connection: close\r\n"
         "\r\n");
 
-    printf("[Cloud] Polling Talkback...\n");
+    printf("[Cloud] polling talkback...\n");
     run_tls_client_test(NULL, 0, TLS_CLIENT_SERVER, REQUEST, timeout);
 }
 
 // ---------------------------------------------------------------
-
+//TLS --> tls_common.c & tls_common.h
 
 void tls_task(void *param) {
 
@@ -217,7 +214,7 @@ void tls_task(void *param) {
         if (cbits & CLOUD_SEND_BIT) {
             xEventGroupClearBits(cloudEventGroup, CLOUD_SEND_BIT);
             if (!wifi_connected) {
-                printf("[WiFi] Down, reconnecting...\n");
+                printf("[WiFi] down, reconnecting...\n");
                 wifi_connected = connect_to_wifi(SSID_WIFI, PASS_WIFI);
             }
             if (wifi_connected) {
@@ -238,14 +235,14 @@ void tls_task(void *param) {
 }
 
 // ---------------------------------------------------------------
-// eeprom_task
+// eeprom
 
 void eeprom_task(void *param) {
     auto eeprom = std::make_shared<PicoI2C>(I2C_0, I2C_BAUD);
 
-    // Load WiFi credentials and CO2 setpoint from EEPROM at boot
+    //load the wifi and co2 setpoint from eeprom
     readAtBoot(eeprom);
-    setpoint      = sanitise_setpoint(setpoint); // clamp/snap loaded value
+    setpoint      = sanitise_setpoint(setpoint);
     setpoint_temp = setpoint;
     printf("[EEPROM] boot setpoint=%u\n", setpoint);
     vTaskDelay(pdMS_TO_TICKS(500));
@@ -259,8 +256,7 @@ void eeprom_task(void *param) {
                 reinterpret_cast<const uint8_t *>(SSID_WIFI), strlen(SSID_WIFI) + 1);
             writeEEPROM(eeprom, PASS_ADDR,
                 reinterpret_cast<const uint8_t *>(PASS_WIFI), strlen(PASS_WIFI) + 1);
-            printf("[EEPROM] WiFi saved: SSID=%s\n", SSID_WIFI);
-            // Signal tls_task to reconnect with new credentials
+            printf("[EEPROM] wifi saved: SSID=%s\n", SSID_WIFI);
             xEventGroupSetBits(wifiEventGroup, WIFI_CHANGE_BIT_TLS);
         }
 
@@ -278,7 +274,7 @@ void eeprom_task(void *param) {
 }
 
 // ---------------------------------------------------------------
-// display_task
+// display, i2c
 
 void display_task(void *param) {
     auto i2cbus{std::make_shared<PicoI2C>(1, 400000)};
@@ -340,7 +336,7 @@ void display_task(void *param) {
 }
 
 // ---------------------------------------------------------------
-// ISR
+// ISR for buttons and rotary encoder
 
 void hw_ISR_CB(uint gpio, uint32_t events) {
     BaseType_t woken = pdFALSE;
@@ -358,11 +354,12 @@ void hw_ISR_CB(uint gpio, uint32_t events) {
 }
 
 // ---------------------------------------------------------------
-// gpio_task
+// määritykset
 
 #define DEBOUNCE_MS         50
 #define ENCODER_DEBOUNCE_MS 80
 
+//gpio definitions for rotary, led and sw buttons
 void gpio_task(void *param) {
     gpio_init(rotA);     gpio_set_dir(rotA,     GPIO_IN); gpio_pull_up(rotA);
     gpio_init(rotB);     gpio_set_dir(rotB,     GPIO_IN); gpio_pull_up(rotB);
@@ -371,7 +368,7 @@ void gpio_task(void *param) {
     gpio_init(ok_btn);   gpio_set_dir(ok_btn,   GPIO_IN); gpio_pull_up(ok_btn);
     gpio_init(back_btn); gpio_set_dir(back_btn, GPIO_IN); gpio_pull_up(back_btn);
 
-    xSemaphoreTake(cyw43_ready_sem, portMAX_DELAY);
+    xSemaphoreTake(cyw43_ready_sem, portMAX_DELAY);  //waits for the wifi chip to be ready
 
     gpio_set_irq_enabled_with_callback(rotA,     GPIO_IRQ_EDGE_FALL, true, &hw_ISR_CB);
     gpio_set_irq_enabled             (ok_btn,   GPIO_IRQ_EDGE_FALL, true);
@@ -381,6 +378,7 @@ void gpio_task(void *param) {
     TickType_t last_back_tick    = 0;
     TickType_t last_encoder_tick = 0;
 
+// waits for buttons and handles the menu
     while (true) {
         if (!xQueueReceive(gpio_action_q, &rot_btn_data.action_type, portMAX_DELAY))
             continue;
@@ -388,20 +386,19 @@ void gpio_task(void *param) {
         TickType_t now = xTaskGetTickCount();
 
         switch (rot_btn_data.action_type) {
-
+// back button
         case BACK_PRESS:
             if ((now - last_back_tick) < pdMS_TO_TICKS(DEBOUNCE_MS)) break;
             last_back_tick = now;
             rot_btn_data.screen_type = SELECTION_SCR;
-            setpoint_temp = setpoint; // discard any unsaved setpoint edit
+            setpoint_temp = setpoint;
             xQueueSend(gpio_data_q, &rot_btn_data, 0);
             break;
-
+//ok button
         case OK_PRESS:
             if ((now - last_ok_tick) < pdMS_TO_TICKS(DEBOUNCE_MS)) break;
             last_ok_tick = now;
             if (rot_btn_data.screen_type == SELECTION_SCR) {
-                // Navigate to selected sub-screen
                 rot_btn_data.screen_type =
                     (selection_screen_option == 0) ? INFO_SCR :
                     (selection_screen_option == 1) ? SET_CO2_SCR :
@@ -409,10 +406,9 @@ void gpio_task(void *param) {
                 if (selection_screen_option == 1) setpoint_temp = setpoint;
                 xQueueSend(gpio_data_q, &rot_btn_data, 0);
             } else if (rot_btn_data.screen_type == SET_CO2_SCR) {
-                // Confirm new setpoint, save to EEPROM and update display
                 setpoint      = sanitise_setpoint(setpoint_temp);
                 setpoint_temp = setpoint;
-                printf("New setpoint=%u\n", setpoint);
+                printf("new setpoint=%u\n", setpoint);
                 rot_btn_data.screen_type = INFO_SCR;
                 xQueueSend(gpio_data_q, &rot_btn_data, 0);
                 xEventGroupSetBits(co2EventGroup,
@@ -420,8 +416,10 @@ void gpio_task(void *param) {
             }
             break;
 
-        case ROT_CW:
-        case ROT_CCW:
+// rotary encoder
+
+        case ROT_CW:        //turn right
+        case ROT_CCW:      //turn left
             if ((now - last_encoder_tick) < pdMS_TO_TICKS(ENCODER_DEBOUNCE_MS)) break;
             last_encoder_tick = now;
             if (rot_btn_data.action_type == ROT_CW) {
@@ -444,42 +442,42 @@ void gpio_task(void *param) {
 }
 
 // ---------------------------------------------------------------
-// Manual override state
+// manual overrde for fan and valve
 
 static volatile bool       manual_override       = false;
 static volatile TickType_t manual_override_timer = 0;
 #define MANUAL_OVERRIDE_MS 30000
 
 static volatile int manual_fan_value   = -1;
-static volatile int manual_valve_pulse = -1; // seconds: 1 only
+static volatile int manual_valve_pulse = -1;
 
 // ---------------------------------------------------------------
-// terminal_task
+// things that come to terminal
 
 static void print_help() {
-    printf("\nCO2 Controller Commands\n");
-    printf("  sp <ppm>          Set CO2 setpoint (%d-%d, step %d)\n",
+    printf("\nCO2 controller commands\n");
+    printf("  sp <ppm>          set CO2 setpoint (%d-%d, step %d)\n",
            MIN_SETPOINT, MAX_SETPOINT, SP_STEP);
-    printf("  dec <ppm>         Decrement CO2 reading by value (e.g. 'dec 1.0')\n");
-    printf("  info              Show current sensor readings\n");
-    printf("  fan <%%>           Manual fan speed (0,25,50,75,100) for %ds\n",
+    printf("  dec <ppm>         decrement CO2 reading by value (e.g. 'dec 1.0')\n");
+    printf("  info              show current sensor readings\n");
+    printf("  fan <%%>           manual fan speed (0,25,50,75,100) for %ds\n",
            MANUAL_OVERRIDE_MS/1000);
-    printf("  valve 1           Manual valve pulse: 1s open then 30s stabilise\n");
-    printf("  wifi              Show current WiFi credentials\n");
-    printf("  wifi <ssid> <pw>  Set WiFi credentials and reconnect\n");
-    printf("  wifistat          Show WiFi connection status\n");
-    printf("  help              Show this list\n");
+    printf("  valve 1           manual valve pulse: 1s open then 30s stabilise\n");
+    printf("  wifi              show current WiFi credentials\n");
+    printf("  wifi <ssid> <pw>  set WiFi credentials and reconnect\n");
+    printf("  wifistat          show WiFi connection status\n");
+    printf("  help              show this list\n");
     printf("================================\n\n");
 }
 
 static void print_info() {
-    printf("\n--- Sensor Readings ---\n");
+    printf("\n--- sensor readings ---\n");
     printf("  CO2:      %d ppm\n", co2);
-    printf("  Temp:     %d C\n",   temp);
+    printf("  temp:     %d C\n",   temp);
     printf("  RH:       %d %%\n",  rh);
-    printf("  Pressure: %.2f Pa\n", pressure);
-    printf("  Fan:      %d %%\n",  speed);
-    printf("  Setpoint: %d ppm\n", setpoint);
+    printf("  pressure: %.2f Pa\n", pressure);
+    printf("  fan:      %d %%\n",  speed);
+    printf("  setpoint: %d ppm\n", setpoint);
     printf("-----------------------\n\n");
 }
 
@@ -488,7 +486,7 @@ void terminal_task(void *param) {
     uint8_t pos = 0;
 
     vTaskDelay(pdMS_TO_TICKS(2000));
-    printf("\nCO2 Controller ready. Type 'help' for commands.\n> ");
+    printf("\nCO2 controller ready. type 'help' for commands.\n> ");
 
     while (true) {
         int c = getchar_timeout_us(10000);
@@ -504,11 +502,11 @@ void terminal_task(void *param) {
             printf("\n");
             if (buf[0] == '\0') { printf("> "); continue; }
 
-            // --- sp: set CO2 setpoint ---
+            // co2 setpoints
             if (strncmp(buf, "sp ", 3) == 0) {
                 int val = atoi(buf + 3);
                 if (val < MIN_SETPOINT || val > MAX_SETPOINT) {
-                    printf("  [!] %d out of range (%d-%d). Ignored.\n",
+                    printf("  [!] %d out of range (%d-%d) ignored.\n",
                            val, MIN_SETPOINT, MAX_SETPOINT);
                 } else {
                     uint16_t new_sp = sanitise_setpoint((uint16_t)val);
@@ -518,7 +516,7 @@ void terminal_task(void *param) {
                     setpoint = new_sp; setpoint_temp = new_sp;
                     manual_override = false;
                     taskEXIT_CRITICAL();
-                    printf("  Setpoint -> %u ppm\n", new_sp);
+                    printf("  setpoint -> %u ppm\n", new_sp);
                     xEventGroupSetBits(co2EventGroup,
                         CO2_CHANGE_BIT_EEPROM | CO2_CHANGE_BIT_LCD);
                 }
@@ -530,7 +528,7 @@ void terminal_task(void *param) {
                 } else {
                     taskENTER_CRITICAL();
                     int new_co2 = co2 - (int)rate;
-                    if (new_co2 < 200) new_co2 = 200; // never below 200 ppm
+                    if (new_co2 < 200) new_co2 = 200;
                     co2 = new_co2;
                     taskEXIT_CRITICAL();
                     printf("  CO2 decremented by %.1f -> %d ppm\n", rate, co2);
@@ -550,9 +548,9 @@ void terminal_task(void *param) {
                 manual_fan_value      = reg;
                 speed                 = pct_out;
                 manual_override       = true;
-                manual_override_timer = xTaskGetTickCount(); // start 30s timeout
+                manual_override_timer = xTaskGetTickCount();
                 taskEXIT_CRITICAL();
-                printf("  Fan -> %d%% (manual, %ds timeout)\n",
+                printf("  fan -> %d%% (manual, %ds timeout)\n",
                        pct_out, MANUAL_OVERRIDE_MS/1000);
             }
             else if (strncmp(buf, "valve ", 6) == 0) {
@@ -565,7 +563,7 @@ void terminal_task(void *param) {
                     manual_override       = true;
                     manual_override_timer = xTaskGetTickCount();
                     taskEXIT_CRITICAL();
-                    printf("  Valve: 1s pulse requested, 30s stabilise after\n");
+                    printf("  valve: 1s pulse requested, 30s stabilise after\n");
                 }
             }
             else if (strcmp(buf, "wifi") == 0) {
@@ -576,7 +574,7 @@ void terminal_task(void *param) {
                 char *args  = buf + 5;
                 char *space = strchr(args, ' ');
                 if (!space || strlen(args) == 0) {
-                    printf("  Usage: wifi <ssid> <password>\n");
+                    printf("  usage: wifi <ssid> <password>\n");
                 } else {
                     *space = '\0';
                     char *new_ssid = args, *new_pass = space + 1;
@@ -587,8 +585,8 @@ void terminal_task(void *param) {
                         SSID_WIFI[sizeof(SSID_WIFI)-1] = '\0';
                         strncpy(PASS_WIFI, new_pass, sizeof(PASS_WIFI)-1);
                         PASS_WIFI[sizeof(PASS_WIFI)-1] = '\0';
-                        printf("  Credentials updated: SSID='%s'\n", SSID_WIFI);
-                        printf("  Saving and reconnecting...\n");
+                        printf("  credentials updated: SSID='%s'\n", SSID_WIFI);
+                        printf("  saving and reconnecting...\n");
                         xEventGroupSetBits(wifiEventGroup, WIFI_CHANGE_BIT_EEPROM);
                     }
                 }
@@ -598,7 +596,7 @@ void terminal_task(void *param) {
                 printf("  SSID: '%s'\n", SSID_WIFI[0] ? SSID_WIFI : "(not set)");
             }
             else if (strcmp(buf, "help") == 0) { print_help(); }
-            else { printf("  Unknown: '%s'. Type 'help'.\n", buf); }
+            else { printf("  unknown: '%s'. type 'help'.\n", buf); }
 
             printf("> ");
         } else {
@@ -608,14 +606,14 @@ void terminal_task(void *param) {
 }
 
 // ---------------------------------------------------------------
-// modbus_task
+// modbus
 
 void modbus_task(void *param) {
     auto uart{std::make_shared<PicoOsUart>(
         UART_NR, UART_TX_PIN, UART_RX_PIN, BAUD_RATE, STOP_BITS)};
     auto rtu{std::make_shared<ModbusClient>(uart)};
 
-    // Sensor and actuator Modbus registers
+    // sensor and actuator modbus registers
     ModbusRegister mb_co2      (rtu, 240, 256); // Vaisala GMP252 CO2
     ModbusRegister mb_rh       (rtu, 241, 256); // Vaisala HMP60 RH
     ModbusRegister mb_temp     (rtu, 241, 257); // Vaisala HMP60 temperature
@@ -634,7 +632,6 @@ void modbus_task(void *param) {
     vTaskDelay(pdMS_TO_TICKS(2000));
 
     while (true) {
-
         {
             int remote_sp = 0;
             if (xQueueReceive(setpoint_q, &remote_sp, 0) == pdTRUE) {
@@ -644,7 +641,7 @@ void modbus_task(void *param) {
                     setpoint = new_sp; setpoint_temp = new_sp;
                     manual_override = false;
                     taskEXIT_CRITICAL();
-                    printf("Remote setpoint -> %u ppm\n", new_sp);
+                    printf("remote setpoint -> %u ppm\n", new_sp);
                     xEventGroupSetBits(co2EventGroup,
                         CO2_CHANGE_BIT_EEPROM | CO2_CHANGE_BIT_LCD);
                 }
@@ -674,7 +671,7 @@ void modbus_task(void *param) {
 
             if (req == 1) {
                 if (valve_pulse_state == 0 && inject_state == 0) {
-                    gpio_put(valve, 1); // open valve
+                    gpio_put(valve, 1);
                     valve_pulse_timer = xTaskGetTickCount();
                     valve_pulse_state = 1;
                     printf("[MB] manual valve open for 1s\n");
@@ -741,8 +738,6 @@ void modbus_task(void *param) {
             }
         }
 
-        // --- Injection state machine ---
-
         if (inject_state == 1) {
             if ((xTaskGetTickCount() - inject_timer) >= pdMS_TO_TICKS(1000)) {
                 gpio_put(valve, 0); // close valve after 1s
@@ -780,7 +775,7 @@ void modbus_task(void *param) {
 
         if (!fan_running && inject_state == 0 && co2 < (int)(setpoint - OFFSET)) {
             printf("[MB] injecting: co2=%d target=%d\n", co2, (int)setpoint);
-            gpio_put(valve, 1); // open valve for 1s (closed in state 1)
+            gpio_put(valve, 1);
             inject_timer = xTaskGetTickCount();
             inject_state = 1;
             vTaskDelay(pdMS_TO_TICKS(100)); continue;
@@ -796,7 +791,7 @@ void modbus_task(void *param) {
 int main() {
     stdio_init_all();
 
-    // Create queues
+    // queues
     setpoint_q    = xQueueCreate(QUEUE_SIZE, sizeof(int));
     wifiCharPos_q = xQueueCreate(QUEUE_SIZE, sizeof(wifi_char_pos_str));
     gpio_data_q   = xQueueCreate(QUEUE_SIZE, sizeof(rotBtnData_str));
@@ -808,8 +803,7 @@ int main() {
     cyw43_ready_sem = xSemaphoreCreateBinary();
     i2c1_mutex      = xSemaphoreCreateMutex();
 
-    // Create tasks
-    // Stack sizes chosen based on measured high-watermarks
+    //tasks and priot
     xTaskCreate(eeprom_task,   "EEPROM",   1024, nullptr, tskIDLE_PRIORITY + 1, nullptr);
     xTaskCreate(display_task,  "OLED",     1536, nullptr, tskIDLE_PRIORITY + 3, nullptr);
     xTaskCreate(terminal_task, "Terminal", 2048, nullptr, tskIDLE_PRIORITY + 2, nullptr);
